@@ -1,6 +1,5 @@
 package com.kishan.backend.booking;
 
-
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -15,6 +14,15 @@ public class BookingDtos {
             @NotNull @DecimalMin("0.00") BigDecimal pricePerNight,
             @Min(1) int maxGuests,
             @Min(1) int totalRooms
+    ) {}
+
+    public record UpdateRoomRequest(
+            @NotBlank @Size(max = 150) String name,
+            String description,
+            @NotNull @DecimalMin("0.00") BigDecimal pricePerNight,
+            @Min(1) int maxGuests,
+            @Min(1) int totalRooms,
+            boolean active
     ) {}
 
     public record RoomResponse(
@@ -61,7 +69,8 @@ public class BookingDtos {
             @NotNull LocalDate checkInDate,
             @NotNull LocalDate checkOutDate,
             @Min(1) int guestCount,
-            @Min(1) int roomsBooked
+            @Min(1) int roomsBooked,
+            @Size(max = 128) String idempotencyKey
     ) {}
 
     public record CancelBookingRequest(
@@ -76,6 +85,7 @@ public class BookingDtos {
             UUID roomId,
             String roomName,
             UUID customerId,
+            String customerName,
             LocalDate checkInDate,
             LocalDate checkOutDate,
             int guestCount,
@@ -83,14 +93,16 @@ public class BookingDtos {
             BigDecimal totalPrice,
             BookingStatus status,
             String cancellationReason,
+            String idempotencyKey,
             Instant createdAt
     ) {
         public static BookingResponse from(Booking b) {
             return new BookingResponse(
                     b.getId(), b.getBusiness().getId(), b.getRoom().getId(), b.getRoom().getName(),
-                    b.getCustomer().getId(), b.getCheckInDate(), b.getCheckOutDate(),
+                    b.getCustomer().getId(), b.getCustomer().getFullName(),
+                    b.getCheckInDate(), b.getCheckOutDate(),
                     b.getGuestCount(), b.getRoomsBooked(), b.getTotalPrice(),
-                    b.getStatus(), b.getCancellationReason(), b.getCreatedAt()
+                    b.getStatus(), b.getCancellationReason(), b.getIdempotencyKey(), b.getCreatedAt()
             );
         }
     }

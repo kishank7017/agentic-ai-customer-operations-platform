@@ -1,7 +1,5 @@
 package com.kishan.backend.conversation;
 
-
-
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
@@ -48,16 +46,26 @@ public class ConversationDtos {
             UUID id,
             UUID businessId,
             UUID customerId,
+            String customerName,
             ConversationStatus status,
             UUID assignedStaffId,
+            String summary,
+            String lastIntent,
+            String channel,
+            String latestExecutionId,
             Instant createdAt,
             Instant updatedAt
     ) {
         public static ConversationResponse from(Conversation c) {
             return new ConversationResponse(
                     c.getId(), c.getBusiness().getId(), c.getCustomer().getId(),
+                    c.getCustomer().getFullName(),
                     c.getStatus(),
                     c.getAssignedStaff() != null ? c.getAssignedStaff().getId() : null,
+                    c.getSummary(),
+                    c.getLastIntent(),
+                    c.getChannel(),
+                    c.getLatestExecutionId(),
                     c.getCreatedAt(), c.getUpdatedAt()
             );
         }

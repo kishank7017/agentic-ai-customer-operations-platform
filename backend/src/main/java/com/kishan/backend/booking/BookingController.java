@@ -1,7 +1,5 @@
 package com.kishan.backend.booking;
 
-
-
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +20,13 @@ public class BookingController {
     public ResponseEntity<List<BookingDtos.AvailableRoomResponse>> checkAvailability(
             @Valid @RequestBody BookingDtos.AvailabilityRequest request) {
         return ResponseEntity.ok(bookingService.checkAvailability(request));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<BookingDtos.BookingResponse>> listBookings(
+            @RequestParam UUID businessId,
+            @RequestParam(required = false) UUID customerId) {
+        return ResponseEntity.ok(bookingService.listBookings(businessId, customerId));
     }
 
     @PostMapping

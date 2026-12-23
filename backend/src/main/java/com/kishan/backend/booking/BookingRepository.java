@@ -1,6 +1,5 @@
 package com.kishan.backend.booking;
 
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,9 +13,16 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     List<Booking> findByBusinessIdOrderByCreatedAtDesc(UUID businessId);
 
+    List<Booking> findByBusinessIdAndCustomerIdOrderByCreatedAtDesc(UUID businessId, UUID customerId);
+
     Optional<Booking> findByIdAndBusinessId(UUID id, UUID businessId);
 
-    // Counts how many rooms of this type are already booked for any overlapping dates
+    Optional<Booking> findByBusinessIdAndIdempotencyKey(UUID businessId, String idempotencyKey);
+
+    long countByBusinessId(UUID businessId);
+
+    long countByBusinessIdAndStatus(UUID businessId, BookingStatus status);
+
     @Query("""
         SELECT COALESCE(SUM(b.roomsBooked), 0)
         FROM Booking b

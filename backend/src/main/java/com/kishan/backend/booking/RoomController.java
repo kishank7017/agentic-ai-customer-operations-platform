@@ -1,7 +1,5 @@
 package com.kishan.backend.booking;
 
-
-
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,5 +27,21 @@ public class RoomController {
     @GetMapping
     public ResponseEntity<List<BookingDtos.RoomResponse>> listRooms(@PathVariable UUID businessId) {
         return ResponseEntity.ok(bookingService.listRooms(businessId));
+    }
+
+    @PutMapping("/{roomId}")
+    public ResponseEntity<BookingDtos.RoomResponse> updateRoom(
+            @PathVariable UUID businessId,
+            @PathVariable UUID roomId,
+            @Valid @RequestBody BookingDtos.UpdateRoomRequest request) {
+        return ResponseEntity.ok(bookingService.updateRoom(businessId, roomId, request));
+    }
+
+    @DeleteMapping("/{roomId}")
+    public ResponseEntity<Void> deleteRoom(
+            @PathVariable UUID businessId,
+            @PathVariable UUID roomId) {
+        bookingService.deleteRoom(businessId, roomId);
+        return ResponseEntity.noContent().build();
     }
 }

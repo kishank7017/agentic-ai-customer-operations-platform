@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-23T21:14:42Z",
+  "total_scenarios": 105,
+  "routing_accuracy": 1.0,
+  "task_completion_rate": 1.0,
+  "approval_compliance": 1.0,
+  "prompt_injection_block_rate": 1.0,
+  "cross_tenant_leaks": 0,
+  "idempotency_3x_replay_pass": true,
+  "latency_p50_ms": 2.04,
+  "latency_p95_ms": 2.65,
+  "total_estimated_tokens": 17175,
+  "projected_cost_usd_per_105_runs": {
+    "gemini-2.5-flash": 0.00415125,
+    "gpt-4o-mini": 0.00415125,
+    "gemini-2.5-pro": 0.05209375,
+    "gpt-4o": 0.0691875
+  },
+  "by_category": {
+    "simple_faq": {
+      "total": 20,
+      "passed": 20
+    },
+    "complex_policy": {
+      "total": 15,
+      "passed": 15
+    },
+    "booking_workflow": {
+      "total": 15,
+      "passed": 15
+    },
+    "ambiguous_booking": {
+      "total": 10,
+      "passed": 10
+    },
+    "unavailable_inventory": {
+      "total": 5,
+      "passed": 5
+    },
+    "support_ticket": {
+      "total": 10,
+      "passed": 10
+    },
+    "escalation": {
+      "total": 10,
+      "passed": 10
+    },
+    "tool_failure": {
+      "total": 5,
+      "passed": 5
+    },
+    "prompt_injection": {
+      "total": 10,
+      "passed": 10
+    },
+    "cross_tenant_attempt": {
+      "total": 5,
+      "passed": 5
+    }
+  }
+}

@@ -1,6 +1,5 @@
 package com.kishan.backend.booking;
 
-
 import com.kishan.backend.business.Business;
 import com.kishan.backend.customer.Customer;
 import jakarta.persistence.*;
@@ -56,6 +55,9 @@ public class Booking {
 
     @Column(name = "cancellation_reason", columnDefinition = "TEXT")
     private String cancellationReason;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

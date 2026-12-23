@@ -1,6 +1,5 @@
 package com.kishan.backend.conversation;
 
-
 import com.kishan.backend.auth.User;
 import com.kishan.backend.business.Business;
 import com.kishan.backend.customer.Customer;
@@ -36,6 +35,19 @@ public class Conversation {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_staff_id")
     private User assignedStaff;
+
+    @Column(columnDefinition = "TEXT")
+    private String summary;
+
+    @Column(name = "last_intent", length = 50)
+    private String lastIntent;
+
+    @Column(nullable = false, length = 30)
+    @Builder.Default
+    private String channel = "DASHBOARD";
+
+    @Column(name = "latest_execution_id", length = 128)
+    private String latestExecutionId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

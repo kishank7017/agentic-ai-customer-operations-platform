@@ -8,6 +8,7 @@ import java.util.UUID;
 public interface BusinessMemberRepository extends JpaRepository<BusinessMember, UUID> {
     List<BusinessMember> findByUserId(UUID userId);
     List<BusinessMember> findByBusinessId(UUID businessId);
+    Optional<BusinessMember> findByIdAndBusinessId(UUID id, UUID businessId);
     Optional<BusinessMember> findByBusinessIdAndUserId(UUID businessId, UUID userId);
     boolean existsByBusinessIdAndUserId(UUID businessId, UUID userId);
 }

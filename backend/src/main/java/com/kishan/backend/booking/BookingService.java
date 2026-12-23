@@ -1,6 +1,5 @@
 package com.kishan.backend.booking;
 
-
 import com.kishan.backend.audit.ActorType;
 import com.kishan.backend.audit.AuditResult;
 import com.kishan.backend.audit.AuditService;
@@ -52,6 +51,31 @@ public class BookingService {
         return BookingDtos.RoomResponse.from(roomRepository.save(room));
     }
 
+    @Transactional
+    public BookingDtos.RoomResponse updateRoom(UUID businessId, UUID roomId, BookingDtos.UpdateRoomRequest req) {
+        tenantAccessService.requireRole(businessId, Role.OWNER, Role.ADMIN);
+        Room room = roomRepository.findByIdAndBusinessId(roomId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+
+        room.setName(req.name().trim());
+        room.setDescription(req.description());
+        room.setPricePerNight(req.pricePerNight());
+        room.setMaxGuests(req.maxGuests());
+        room.setTotalRooms(req.totalRooms());
+        room.setActive(req.active());
+
+        return BookingDtos.RoomResponse.from(roomRepository.save(room));
+    }
+
+    @Transactional
+    public void deleteRoom(UUID businessId, UUID roomId) {
+        tenantAccessService.requireRole(businessId, Role.OWNER, Role.ADMIN);
+        Room room = roomRepository.findByIdAndBusinessId(roomId, businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+        room.setActive(false);
+        roomRepository.save(room);
+    }
+
     @Transactional(readOnly = true)
     public List<BookingDtos.RoomResponse> listRooms(UUID businessId) {
         tenantAccessService.requireMembership(businessId);
@@ -64,6 +88,11 @@ public class BookingService {
     @Transactional(readOnly = true)
     public List<BookingDtos.AvailableRoomResponse> checkAvailability(BookingDtos.AvailabilityRequest req) {
         tenantAccessService.requireMembership(req.businessId());
+        return checkAvailabilityInternal(req);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingDtos.AvailableRoomResponse> checkAvailabilityInternal(BookingDtos.AvailabilityRequest req) {
         long nights = validateDatesAndGetNights(req.checkInDate(), req.checkOutDate());
 
         return roomRepository.findByBusinessIdAndActiveTrue(req.businessId())
@@ -86,9 +115,36 @@ public class BookingService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<BookingDtos.BookingResponse> listBookings(UUID businessId, UUID customerId) {
+        tenantAccessService.requireMembership(businessId);
+        List<Booking> bookings = (customerId != null)
+                ? bookingRepository.findByBusinessIdAndCustomerIdOrderByCreatedAtDesc(businessId, customerId)
+                : bookingRepository.findByBusinessIdOrderByCreatedAtDesc(businessId);
+        return bookings.stream().map(BookingDtos.BookingResponse::from).toList();
+    }
+
     @Transactional
     public BookingDtos.BookingResponse createBooking(BookingDtos.CreateBookingRequest req) {
         tenantAccessService.requireMembership(req.businessId());
+        return createBookingCore(req, ActorType.USER, tenantAccessService.getCurrentUser().getId());
+    }
+
+    @Transactional
+    public BookingDtos.BookingResponse createBookingInternal(BookingDtos.CreateBookingRequest req, ActorType actorType, UUID actorId) {
+        return createBookingCore(req, actorType, actorId);
+    }
+
+    private BookingDtos.BookingResponse createBookingCore(BookingDtos.CreateBookingRequest req, ActorType actorType, UUID actorId) {
+        // Idempotency check: return existing booking if key already used for this business
+        if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
+            var existing = bookingRepository.findByBusinessIdAndIdempotencyKey(
+                    req.businessId(), req.idempotencyKey().trim());
+            if (existing.isPresent()) {
+                return BookingDtos.BookingResponse.from(existing.get());
+            }
+        }
+
         long nights = validateDatesAndGetNights(req.checkInDate(), req.checkOutDate());
 
         // 1. Acquire PESSIMISTIC_WRITE lock on the room row to prevent double-booking
@@ -127,15 +183,16 @@ public class BookingService {
                 .roomsBooked(req.roomsBooked())
                 .totalPrice(totalPrice)
                 .status(BookingStatus.CONFIRMED)
+                .idempotencyKey(req.idempotencyKey() != null && !req.idempotencyKey().isBlank()
+                        ? req.idempotencyKey().trim() : null)
                 .build();
 
         Booking savedBooking = bookingRepository.save(booking);
 
-        // 6. Record audit log
         auditService.record(
                 req.businessId(),
-                ActorType.USER,
-                tenantAccessService.getCurrentUser().getId(),
+                actorType,
+                actorId,
                 "CREATE_BOOKING",
                 "BOOKING",
                 savedBooking.getId(),
@@ -149,10 +206,14 @@ public class BookingService {
     @Transactional(readOnly = true)
     public BookingDtos.BookingResponse getBooking(UUID bookingId, UUID businessId, UUID customerId) {
         tenantAccessService.requireMembership(businessId);
+        return getBookingInternal(bookingId, businessId, customerId);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingDtos.BookingResponse getBookingInternal(UUID bookingId, UUID businessId, UUID customerId) {
         Booking booking = bookingRepository.findByIdAndBusinessId(bookingId, businessId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
 
-        // Customer ownership verification (when customerId is provided)
         if (customerId != null && !booking.getCustomer().getId().equals(customerId)) {
             throw new AccessDeniedException("Customer does not own this booking");
         }
@@ -162,12 +223,20 @@ public class BookingService {
     @Transactional
     public BookingDtos.BookingResponse cancelBooking(UUID bookingId, BookingDtos.CancelBookingRequest req) {
         tenantAccessService.requireMembership(req.businessId());
+        return cancelBookingInternal(bookingId, req, ActorType.USER, tenantAccessService.getCurrentUser().getId());
+    }
 
+    @Transactional
+    public BookingDtos.BookingResponse cancelBookingInternal(UUID bookingId, BookingDtos.CancelBookingRequest req, ActorType actorType, UUID actorId) {
         Booking booking = bookingRepository.findByIdAndBusinessId(bookingId, req.businessId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
 
-        // Customer ownership verification
         if (!booking.getCustomer().getId().equals(req.customerId())) {
+            auditService.record(
+                    req.businessId(), actorType, actorId,
+                    "CANCEL_BOOKING", "BOOKING", bookingId,
+                    AuditResult.DENIED, "Customer ownership check failed"
+            );
             throw new AccessDeniedException("Customer does not own this booking");
         }
 
@@ -180,14 +249,9 @@ public class BookingService {
 
         Booking savedBooking = bookingRepository.save(booking);
 
-        // Record audit log
         auditService.record(
-                req.businessId(),
-                ActorType.USER,
-                tenantAccessService.getCurrentUser().getId(),
-                "CANCEL_BOOKING",
-                "BOOKING",
-                savedBooking.getId(),
+                req.businessId(), actorType, actorId,
+                "CANCEL_BOOKING", "BOOKING", savedBooking.getId(),
                 AuditResult.SUCCESS,
                 "Reason: " + (req.reason() != null ? req.reason() : "None provided")
         );

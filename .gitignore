@@ -2,6 +2,16 @@
 *.iml
 target/
 build/
+dist/
 node_modules/
 __pycache__/
+*.pyc
+.pytest_cache/
 .env
+.env.local
+.env.prod
+.env.staging
+backups/
+data/
+*.dump
+.DS_Store

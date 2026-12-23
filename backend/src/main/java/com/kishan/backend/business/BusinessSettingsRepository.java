@@ -6,4 +6,5 @@ import java.util.UUID;
 
 public interface BusinessSettingsRepository extends JpaRepository<BusinessSettings, UUID> {
     Optional<BusinessSettings> findByBusinessId(UUID businessId);
+    Optional<BusinessSettings> findByPublicId(UUID publicId);
 }
