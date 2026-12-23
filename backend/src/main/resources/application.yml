@@ -20,3 +20,8 @@ management:
     web:
       exposure:
         include: health
+app:
+  jwt:
+    # Must be at least 32 characters (256 bits) for HS256
+    secret: ${JWT_SECRET:super-secret-dev-key-change-this-in-production-32-chars}
+    expiration-ms: 86400000
