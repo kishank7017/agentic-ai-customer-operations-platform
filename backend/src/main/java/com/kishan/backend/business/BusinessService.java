@@ -1,6 +1,9 @@
 package com.kishan.backend.business;
 
 
+import com.kishan.backend.audit.ActorType;
+import com.kishan.backend.audit.AuditResult;
+import com.kishan.backend.audit.AuditService;
 import com.kishan.backend.auth.*;
 import com.kishan.backend.common.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +21,8 @@ public class BusinessService {
     private final BusinessSettingsRepository businessSettingsRepository;
     private final BusinessMemberRepository businessMemberRepository;
     private final TenantAccessService tenantAccessService;
+    private final AuditService auditService;
+
 
     @Transactional
     public BusinessDtos.BusinessResponse createBusiness(BusinessDtos.CreateBusinessRequest request) {
@@ -79,17 +84,33 @@ public class BusinessService {
     @Transactional
     public BusinessDtos.BusinessResponse updateBusiness(UUID businessId, BusinessDtos.UpdateBusinessRequest request) {
         tenantAccessService.requireRole(businessId, Role.OWNER, Role.ADMIN);
+
         Business business = businessRepository.findById(businessId)
                 .orElseThrow(() -> new ResourceNotFoundException("Business not found"));
 
         business.setName(request.name().trim());
         business.setPhone(request.phone());
         business.setAddress(request.address());
+
         if (request.timezone() != null && !request.timezone().isBlank()) {
             business.setTimezone(request.timezone().trim());
         }
 
-        return BusinessDtos.BusinessResponse.from(businessRepository.save(business));
+        Business savedBusiness = businessRepository.save(business);
+
+        // Record audit log
+        auditService.record(
+                businessId,
+                ActorType.USER,
+                tenantAccessService.getCurrentUser().getId(),
+                "UPDATE_BUSINESS",
+                "BUSINESS",
+                businessId,
+                AuditResult.SUCCESS,
+                "Updated business profile"
+        );
+
+        return BusinessDtos.BusinessResponse.from(savedBusiness);
     }
 
     @Transactional

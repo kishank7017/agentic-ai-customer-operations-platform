@@ -1,6 +1,9 @@
 package com.kishan.backend.booking;
 
 
+import com.kishan.backend.audit.ActorType;
+import com.kishan.backend.audit.AuditResult;
+import com.kishan.backend.audit.AuditService;
 import com.kishan.backend.auth.Role;
 import com.kishan.backend.auth.TenantAccessService;
 import com.kishan.backend.business.Business;
@@ -28,6 +31,7 @@ public class BookingService {
     private final BusinessRepository businessRepository;
     private final CustomerRepository customerRepository;
     private final TenantAccessService tenantAccessService;
+    private final AuditService auditService;
 
     @Transactional
     public BookingDtos.RoomResponse createRoom(UUID businessId, BookingDtos.CreateRoomRequest req) {
@@ -125,7 +129,21 @@ public class BookingService {
                 .status(BookingStatus.CONFIRMED)
                 .build();
 
-        return BookingDtos.BookingResponse.from(bookingRepository.save(booking));
+        Booking savedBooking = bookingRepository.save(booking);
+
+        // 6. Record audit log
+        auditService.record(
+                req.businessId(),
+                ActorType.USER,
+                tenantAccessService.getCurrentUser().getId(),
+                "CREATE_BOOKING",
+                "BOOKING",
+                savedBooking.getId(),
+                AuditResult.SUCCESS,
+                "Booked " + req.roomsBooked() + " room(s) from " + req.checkInDate() + " to " + req.checkOutDate()
+        );
+
+        return BookingDtos.BookingResponse.from(savedBooking);
     }
 
     @Transactional(readOnly = true)
@@ -144,6 +162,7 @@ public class BookingService {
     @Transactional
     public BookingDtos.BookingResponse cancelBooking(UUID bookingId, BookingDtos.CancelBookingRequest req) {
         tenantAccessService.requireMembership(req.businessId());
+
         Booking booking = bookingRepository.findByIdAndBusinessId(bookingId, req.businessId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
 
@@ -158,7 +177,22 @@ public class BookingService {
 
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancellationReason(req.reason());
-        return BookingDtos.BookingResponse.from(bookingRepository.save(booking));
+
+        Booking savedBooking = bookingRepository.save(booking);
+
+        // Record audit log
+        auditService.record(
+                req.businessId(),
+                ActorType.USER,
+                tenantAccessService.getCurrentUser().getId(),
+                "CANCEL_BOOKING",
+                "BOOKING",
+                savedBooking.getId(),
+                AuditResult.SUCCESS,
+                "Reason: " + (req.reason() != null ? req.reason() : "None provided")
+        );
+
+        return BookingDtos.BookingResponse.from(savedBooking);
     }
 
     private long validateDatesAndGetNights(LocalDate checkIn, LocalDate checkOut) {
