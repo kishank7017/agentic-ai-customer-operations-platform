@@ -1,0 +1,66 @@
+# One-click Render Blueprint (Free Tier, NO credit card required)
+# Pair with: Neon (PostgreSQL + pgvector, free, no card) + Vercel (React Frontend, free, no card)
+services:
+  - type: web
+    name: opsagent-ai-service
+    runtime: docker
+    plan: free
+    rootDir: ai-service
+    dockerfilePath: Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: prod
+      - key: PORT
+        value: "8000"
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: INTERNAL_AUTH_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false # Paste your Neon postgresql://... connection string (with ?sslmode=require)
+      - key: GEMINI_API_KEY
+        sync: false # Paste your Gemini API key
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false # Must match opsagent-backend (32+ random characters)
+      - key: BACKEND_BASE_URL
+        sync: false # Paste your Render backend URL, e.g. https://opsagent-backend.onrender.com
+
+  - type: web
+    name: opsagent-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: PORT
+        value: "8080"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx280m -XX:MaxMetaspaceSize=120m -XX:+UseSerialGC"
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: DB_POOL_MIN
+        value: "1"
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: DB_URL
+        sync: false # JDBC format: jdbc:postgresql://<neon-host>/<db>?sslmode=require
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false # Must match opsagent-ai-service (32+ random characters)
+      - key: AI_SERVICE_URL
+        sync: false # Paste your Render AI service URL, e.g. https://opsagent-ai-service.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # Paste your Vercel URL, e.g. https://your-app.vercel.app

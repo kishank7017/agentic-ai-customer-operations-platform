@@ -1,9 +1,12 @@
 """FastAPI entrypoint, routers, HMAC service auth middleware, streaming SSE, and health checks."""
 
+import base64
 import json
 import logging
+import tempfile
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -177,11 +180,24 @@ async def rag_search(req: RAGSearchRequest):
 
 @app.post("/internal/v1/rag/ingest", dependencies=[Depends(require_internal_auth)])
 async def rag_ingest(req: RAGIngestRequest):
-    count = await rag_service.ingest_document(
-        document_id=req.document_id,
-        business_id=req.business_id,
-        file_path=req.file_path,
-        content_type=req.content_type,
-        chunking_strategy=req.chunking_strategy,
-    )
-    return {"document_id": req.document_id, "status": "COMPLETED", "chunk_count": count}
+    temp_path: Path | None = None
+    try:
+        file_path = req.file_path
+        if req.content_base64:
+            suffix = Path(req.file_name).suffix.lower() or ".txt"
+            raw = base64.b64decode(req.content_base64)
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
+                tf.write(raw)
+                temp_path = Path(tf.name)
+            file_path = str(temp_path)
+        count = await rag_service.ingest_document(
+            document_id=req.document_id,
+            business_id=req.business_id,
+            file_path=file_path,
+            content_type=req.content_type,
+            chunking_strategy=req.chunking_strategy,
+        )
+        return {"document_id": req.document_id, "status": "COMPLETED", "chunk_count": count}
+    finally:
+        if temp_path and temp_path.exists():
+            temp_path.unlink(missing_ok=True)

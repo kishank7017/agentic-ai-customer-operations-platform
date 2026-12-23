@@ -72,6 +72,24 @@ public class AiServiceClient {
         ), true);
     }
 
+    public Map<String, Object> ingestDocumentBase64(
+            UUID documentId,
+            UUID businessId,
+            String fileName,
+            String contentType,
+            String chunkingStrategy,
+            byte[] content) {
+        String b64 = java.util.Base64.getEncoder().encodeToString(content);
+        return postJson("/internal/v1/rag/ingest", Map.of(
+                "document_id", documentId.toString(),
+                "business_id", businessId.toString(),
+                "file_name", fileName,
+                "content_type", contentType,
+                "chunking_strategy", chunkingStrategy,
+                "content_base64", b64
+        ), false);
+    }
+
     private Map<String, Object> postJson(String path, Map<String, Object> payload, boolean retryOnTimeout) {
         long now = System.currentTimeMillis();
         if (now < circuitOpenUntil.get()) {

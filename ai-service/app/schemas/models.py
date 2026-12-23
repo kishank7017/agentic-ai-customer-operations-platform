@@ -124,6 +124,7 @@ class RAGIngestRequest(BaseModel):
     document_id: str
     business_id: str
     file_name: str
-    file_path: str
+    file_path: str = ""
     content_type: str = "text/plain"
     chunking_strategy: str = Field(default="recursive", pattern="^(fixed|recursive|overlapping|heading)$")
+    content_base64: str | None = None

@@ -733,7 +733,8 @@ function SettingsTab({ bizId, business, onUpdated, flash }: { bizId: string; bus
     } catch (err: any) { flash('error', err.message); }
   };
 
-  const widgetSnippet = `<script\n  src="${window.location.origin}/widget.js"\n  data-business-id="${settings.publicId}"\n  data-api-base="http://localhost:8080">\n</script>`;
+  const apiBase = (import.meta.env.VITE_API_BASE as string) || 'http://localhost:8080';
+  const widgetSnippet = `<script\n  src="${window.location.origin}/widget.js"\n  data-business-id="${settings.publicId}"\n  data-api-base="${apiBase}">\n</script>`;
 
   return (
     <div className="grid" style={{ gap: 20 }}>

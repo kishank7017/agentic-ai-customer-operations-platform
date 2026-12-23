@@ -1,5 +1,6 @@
 package com.kishan.backend.knowledge;
 
+import com.kishan.backend.agent.AiServiceClient;
 import com.kishan.backend.audit.ActorType;
 import com.kishan.backend.audit.AuditResult;
 import com.kishan.backend.audit.AuditService;
@@ -34,6 +35,7 @@ public class KnowledgeService {
     private final TenantAccessService tenantAccessService;
     private final ObjectStorageService storageService;
     private final RedisJobPublisher redisJobPublisher;
+    private final AiServiceClient aiServiceClient;
     private final AuditService auditService;
 
     public record DocumentResponse(
@@ -118,7 +120,7 @@ public class KnowledgeService {
                 .build();
 
         KnowledgeDocument saved = documentRepository.save(doc);
-        enqueueJob(saved);
+        enqueueJobOrDirectIngest(saved, bytes);
 
         auditService.record(
                 businessId, ActorType.USER, currentUser.getId(),
@@ -154,7 +156,12 @@ public class KnowledgeService {
         doc.setStatus(DocumentStatus.PENDING);
         doc.setErrorMessage(null);
         KnowledgeDocument saved = documentRepository.save(doc);
-        enqueueJob(saved);
+        try {
+            byte[] existing = java.nio.file.Files.readAllBytes(storageService.resolvePath(saved.getStorageKey()));
+            enqueueJobOrDirectIngest(saved, existing);
+        } catch (IOException e) {
+            enqueueJob(saved);
+        }
         return DocumentResponse.from(saved);
     }
 
@@ -173,7 +180,28 @@ public class KnowledgeService {
         );
     }
 
-    private void enqueueJob(KnowledgeDocument doc) {
+    private void enqueueJobOrDirectIngest(KnowledgeDocument doc, byte[] bytes) {
+        if (enqueueJob(doc)) {
+            return;
+        }
+        // Fallback for split free-tier deployments without Redis / shared disk (e.g., Render + Vercel + Neon)
+        try {
+            Map<String, Object> resp = aiServiceClient.ingestDocumentBase64(
+                    doc.getId(), doc.getBusiness().getId(), doc.getFileName(),
+                    doc.getContentType(), doc.getChunkingStrategy(), bytes
+            );
+            int chunkCount = resp.get("chunk_count") instanceof Number n ? n.intValue() : 0;
+            doc.setStatus(DocumentStatus.COMPLETED);
+            doc.setChunkCount(chunkCount);
+            doc.setErrorMessage(null);
+            documentRepository.save(doc);
+        } catch (Exception ex) {
+            doc.setErrorMessage("Queued (direct ingest unavailable: " + ex.getMessage() + ")");
+            documentRepository.save(doc);
+        }
+    }
+
+    private boolean enqueueJob(KnowledgeDocument doc) {
         String filePath = storageService.resolvePath(doc.getStorageKey()).toString().replace("\"", "\\\"");
         String fileName = doc.getFileName().replace("\"", "\\\"");
         String payload = String.format(
@@ -181,7 +209,7 @@ public class KnowledgeService {
                 doc.getId(), doc.getBusiness().getId(), fileName, filePath,
                 doc.getContentType(), doc.getChunkingStrategy()
         );
-        redisJobPublisher.enqueueIngestionJob(payload);
+        return redisJobPublisher.enqueueIngestionJob(payload);
     }
 
     static String sanitizeFilename(String raw) {
